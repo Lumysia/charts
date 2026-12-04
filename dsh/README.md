@@ -60,8 +60,8 @@ Profile config overrides go in `/home/cua/.dsh/profiles/web/cordis.patch.yml`.
 
 ## Tags
 
-- `web-nightly`: newest `@deepseek-ai/dsh` (`latest` npm tag) on the current `ghcr.io/trycua/linux:24.04`.
-  Rebuilt when the base image changes and at least weekly; the installed version is in
-  `/etc/cua-image/dsh-version`.
+- `web-nightly`: the `@deepseek-ai/dsh` version pinned as `DSH_VERSION` in `web.env`, on the current
+  `ghcr.io/trycua/linux:24.04`. Rebuilt when the base image changes and at least weekly; a newer DSH
+  comes only by changing that line. The installed version is in `/etc/cua-image/dsh-version`.
 
 DeepSeek Harness is MIT licensed; see the upstream repositories for the base image's licences.
