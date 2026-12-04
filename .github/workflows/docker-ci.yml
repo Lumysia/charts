@@ -17,8 +17,6 @@ on:
         type: boolean
         default: false
   schedule:
-    # Builds variants whose base images or upstream sources changed, and anything
-    # older than MAX_AGE_DAYS so distro package fixes land weekly.
     - cron: '17 */6 * * *'
 
 permissions:
@@ -66,7 +64,6 @@ jobs:
           CONTAINER_REGISTRY: ${{ vars.CONTAINER_REGISTRY }}
           REGISTRY_USERNAME: ${{ vars.REGISTRY_USERNAME }}
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-        # Authenticated lookups avoid anonymous rate limits; they are optional for planning.
         run: |
           if [ -n "$CONTAINER_REGISTRY" ] && [ -n "$REGISTRY_USERNAME" ] && [ -n "$REGISTRY_TOKEN" ]; then
             regctl registry login "$CONTAINER_REGISTRY" --user "$REGISTRY_USERNAME" --pass-stdin <<< "$REGISTRY_TOKEN"

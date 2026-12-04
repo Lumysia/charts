@@ -1,6 +1,3 @@
-# Mirrors upstream wrapper/Dockerfile, fetching the source at build time.
-# amd64 only: bundled wrapper binary and rootfs libraries are x86_64.
-
 ARG ALACARTE_REPO=https://github.com/norifm/alacarte.git
 ARG ALACARTE_REF=main
 

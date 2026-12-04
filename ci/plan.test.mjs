@@ -55,7 +55,6 @@ function fakeIO(root, {published = {}, overrides = {}} = {}) {
 const env = (o = {}) => ({CONTAINER_REGISTRY: 'docker.io', CONTAINER_NAMESPACE: 'Example', EVENT_NAME: 'schedule',
   REF: 'refs/heads/main', DEFAULT_BRANCH: 'main', MAX_AGE_DAYS: '7', ...o});
 
-// What the published images would carry if built from today's inputs.
 async function currentImages(root) {
   const full = await plan(env({FORCE: 'true'}), fakeIO(root));
   return Object.fromEntries(full.include.map(x => [`${x.image}:${x.variant}-nightly`, {
@@ -108,7 +107,6 @@ test('no-change path: current images are skipped without any build', async t => 
   const result = await plan(env(), io);
   assert.deepEqual(result.include, []);
   assert.deepEqual(result.skipped, ['app/web', 'proxy/alpine', 'proxy/plus', 'src/main']);
-  // Each shared base is looked up once per run; nothing is pulled.
   assert.equal(io.calls.filter(c => c === 'digest alpine linux/amd64').length, 1);
 });
 
@@ -128,10 +126,8 @@ test('a moved base digest or upstream commit rebuilds only the affected variants
 test('a base republished only for platforms we do not build is ignored', async t => {
   const root = tree(t, recipes);
   const published = await currentImages(root);
-  // Official images often republish one slow architecture (riscv64) days later.
   const other = await plan(env(), fakeIO(root, {published, overrides: {digests: {...digests, 'alpine linux/riscv64': 'sha256:r2'}}}));
   assert.deepEqual(other.include, []);
-  // A change to one platform we build rebuilds the variant and names that platform.
   const arm = await plan(env(), fakeIO(root, {published, overrides: {digests: {...digests, 'alpine linux/arm64': 'sha256:a2'}}}));
   assert.deepEqual(arm.include.map(x => `${x.id} ${x.reasons}`), ['proxy/alpine alpine linux/arm64 a1 -> a2']);
 });
@@ -141,7 +137,6 @@ test('labels from before per-platform digests compare against the index digest',
   const published = await currentImages(root);
   const old = {[INPUTS_LABEL]: JSON.stringify({'builder-alpine': 'sha256:b1', 'golang:1': 'sha256:g1', alpine: 'sha256:a1'})};
   published['docker.io/example/proxy:plus-nightly'].labels = old;
-  // Same index digest as when built: no rebuild just because the label format changed.
   const same = await plan(env(), fakeIO(root, {published}));
   assert.deepEqual(same.include, []);
   const moved = await plan(env(), fakeIO(root, {published, overrides: {digests: {...digests, alpine: 'sha256:a9'}}}));

@@ -1,5 +1,3 @@
-# Mirrors upstream backend/Dockerfile, fetching the source at build time.
-
 ARG ALACARTE_REPO=https://github.com/norifm/alacarte.git
 ARG ALACARTE_REF=main
 
@@ -29,8 +27,6 @@ COPY --from=frontend-build /app/backend/public ./public
 
 FROM node:22-bookworm-slim AS node-runtime
 
-# Pinned: upstream :latest once drifted to a musl-linked binary that fails
-# execve on this glibc base. musl is installed as a fallback loader.
 FROM ghcr.io/zhaarey/apple-music-downloader@sha256:e9364425b5034bdb55414672992bd369b65c9542832eac6de97b9d6994feecf3
 
 ENV DEBIAN_FRONTEND=noninteractive
