@@ -1,12 +1,3 @@
-// Decides which image variants to build and how to tag them.
-// Kept identical in every image repository that uses it; Node standard library only.
-//
-// A project is a directory with `<variant>.env` files. Each variant is built from the
-// project's Dockerfile, or from the repository named in `external-git.txt`. Scheduled and
-// manual runs build a variant only when something it depends on changed since the
-// published image was built: the digest of an image in a FROM line (for each platform the
-// variant builds, so a base image republished only for other architectures does not count),
-// or the commit of an upstream git source. Those inputs are stored on the image in the INPUTS_LABEL label.
 import {appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
@@ -37,7 +28,6 @@ export function parseExternalGit(text, file) {
   return {repo, ref};
 }
 
-/** Lists enabled variants: `<dir>/disabled` and `*.env.disabled` are skipped. */
 export function discover(root) {
   const variants = [];
   const dirs = readdirSync(root, {withFileTypes: true})
@@ -79,16 +69,10 @@ function substitute(value, vars) {
 }
 
 function argDeclarations(rest) {
-  // ARG NAME, ARG NAME=default, ARG A=1 B="two"
   return [...rest.matchAll(/([A-Za-z_][A-Za-z0-9_]*)(?:=("[^"]*"|'[^']*'|\S*))?/g)]
     .map(([, key, value]) => [key, value?.replace(/^(["'])(.*)\1$/, '$2')]);
 }
 
-/**
- * Reads a Dockerfile the way BuildKit resolves FROM: only ARGs declared before the first
- * FROM are in scope, overridden by build args. Returns external images (stage references
- * and scratch excluded), the image the final stage is based on, and all ARG defaults.
- */
 export function parseDockerfile(text, buildArgs = {}) {
   const lines = text.replace(/\\\r?\n/g, ' ').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
   const scope = {}, defaults = {}, stages = new Map(), images = [];
@@ -116,7 +100,6 @@ export function parseDockerfile(text, buildArgs = {}) {
   return {images, final, defaults};
 }
 
-/** Git sources passed as build args: `<P>_REPO=<git url>` with optional `<P>_REF`. */
 export function gitArgSources(args) {
   return Object.entries(args)
     .filter(([key, value]) => key.endsWith('_REPO') && /^(https?:\/\/|ssh:\/\/|git@)/.test(value))
@@ -124,7 +107,6 @@ export function gitArgSources(args) {
     .sort((a, b) => byName(a.key, b.key));
 }
 
-/** Git paths changed between two commits, or undefined when every project must build. */
 export function changedPaths({event, base, head}, git = gitCli) {
   if (!['push', 'pull_request'].includes(event) || !base || /^0+$/.test(base)) return undefined;
   if (!git.hasCommit(base)) {
@@ -145,14 +127,12 @@ export function settings(env) {
   const registry = need('CONTAINER_REGISTRY').toLowerCase().replace(/\/+$/, '');
   const namespace = need('CONTAINER_NAMESPACE').toLowerCase();
   const event = env.EVENT_NAME ?? '';
-  // The full ref is set for every event on both forges; ref_type is not always.
   const ref = env.REF ?? '';
   const isTag = ref.startsWith('refs/tags/');
   const refName = ref.replace(/^refs\/(heads|tags)\//, '');
   const isMain = ref === `refs/heads/${env.DEFAULT_BRANCH}`;
   const publish = ((event === 'push' || event === 'schedule') && (isMain || isTag)) ||
     (event === 'workflow_dispatch' && env.PUBLISH === 'true' && (isMain || isTag));
-  // Scheduled and manual runs on the default branch compare inputs; everything else is explicit.
   const check = (event === 'schedule' || event === 'workflow_dispatch') && !isTag && env.FORCE !== 'true';
   const maxAgeDays = Number(env.MAX_AGE_DAYS || 0);
   if (check && !(maxAgeDays > 0)) throw new Error('MAX_AGE_DAYS must be a positive number of days');
@@ -168,7 +148,6 @@ export function tagsFor(v, s) {
 
 const short = value => value.replace(/^sha256:/, '').slice(0, 12);
 
-/** Names what moved in an input; per-platform digests list only the platforms that changed. */
 function describeChange(key, was, now) {
   const split = value => Object.fromEntries(value.split(',').map(part => {
     const eq = part.lastIndexOf('=');
@@ -181,7 +160,6 @@ function describeChange(key, was, now) {
   return `${key} ${moved.join(', ') || 'platforms removed'}`;
 }
 
-/** Resolves every input of a variant to an immutable id. Results are cached per run. */
 export async function resolveInputs(v, io, cache = new Map()) {
   const once = (key, fn) => {
     if (!cache.has(key)) cache.set(key, Promise.resolve().then(fn));
@@ -212,7 +190,6 @@ export async function resolveInputs(v, io, cache = new Map()) {
   return {inputs, source, final: parsed.final};
 }
 
-/** Explains why a published image is out of date; an empty list means it is current. */
 export async function staleness(v, tag, resolved, s, io) {
   const published = await io.published(tag, v.platforms.split(',')[0]);
   if (!published) return [`${tag} is not published yet`];
@@ -228,7 +205,6 @@ export async function staleness(v, tag, resolved, s, io) {
     for (const key of new Set([...Object.keys(recorded), ...Object.keys(resolved.inputs)])) {
       const [was, now] = [recorded[key], resolved.inputs[key]];
       if (was === now) continue;
-      // Images built before per-platform digests recorded the multi-platform index digest.
       if (was && now?.includes('=') && !was.includes('=') && was === await io.imageDigest(key)) continue;
       reasons.push(!was ? `new input ${key}` : !now ? `input ${key} removed` : describeChange(key, was, now));
     }
@@ -268,7 +244,6 @@ export async function plan(env, io) {
       build_args: Object.entries(buildArgs).map(([k, val]) => `${k}=${val}`).join('\n'),
       labels: `${INPUTS_LABEL}=${JSON.stringify(Object.fromEntries(Object.entries(resolved.inputs).sort()))}`,
       source_repo: resolved.source?.repo ?? '', source_sha: resolved.source?.sha ?? '',
-      // Builds triggered by upstream changes must not reuse cached RUN steps that fetch sources.
       no_cache: s.check || s.force,
       reasons: reasons.join('; '),
     });

@@ -1,7 +1,3 @@
-# Single-container HA add-on: ALACarte web + FairPlay wrapper + supervisor
-# in one image. Mirrors the upstream backend/ and wrapper/ Dockerfiles,
-# fetching the source at build time. amd64 only (wrapper binary + amdp base).
-
 ARG ALACARTE_REPO=https://github.com/norifm/alacarte.git
 ARG ALACARTE_REF=main
 
@@ -37,8 +33,6 @@ COPY --from=src /src/wrapper/supervisor/ ./
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build -ldflags="-s -w" -o /supervisor .
 
-# Pinned: upstream :latest once drifted to a musl-linked binary that fails
-# execve on this glibc base. musl is installed as a fallback loader.
 FROM ghcr.io/zhaarey/apple-music-downloader@sha256:e9364425b5034bdb55414672992bd369b65c9542832eac6de97b9d6994feecf3
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -55,7 +49,6 @@ RUN apt-get update && \
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
 
-# Wrapper: rootfs, binary, preloads, supervisor
 COPY --from=src /src/wrapper/rootfs /app/rootfs
 COPY --from=src /src/wrapper/wrapper /app/wrapper
 COPY --from=src /src/wrapper/preload_host.c /src/wrapper/preload_libdl_stub.c /src/wrapper/wrapper_login_fix.c /app/
@@ -75,11 +68,9 @@ RUN gcc -shared -fPIC -O2 \
       -Wl,--no-as-needed -lc -ldl \
   && chmod +x /app/supervisor
 
-# App (merges into /app alongside the wrapper files)
 COPY --from=node-build /app /app
 WORKDIR /app
 
-# Build-time sanity checks
 RUN MP4Box -version 2>&1 | grep -q 'GPAC version' || (echo 'MP4Box runtime check failed' && exit 1)
 RUN command -v apple-music-dl >/dev/null
 RUN rc=0; apple-music-dl --help >/dev/null 2>&1 || rc=$?; if [ "$rc" = "127" ]; then echo 'apple-music-dl cannot be executed (wrong libc / missing loader)' >&2; exit 1; fi

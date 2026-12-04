@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Start `dsh web` as the desktop user (supervisord program `dsh`).
-#
-# DSH rejects wildcard bind addresses, so the listener binds one concrete
-# address: DSH_LISTEN_HOST, else the container's first address, which a
-# reverse proxy on the same Docker network can reach. Set DSH_LISTEN_HOST=127.0.0.1
-# to keep it loopback-only.
 set -euo pipefail
 
 host="${DSH_LISTEN_HOST:-$(hostname -i | awk '{print $1}')}"
