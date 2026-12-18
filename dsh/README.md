@@ -13,6 +13,11 @@ installed at runtime into `DSH_HOME` and persist with it.
 
 DSH is a developer preview: expect breaking changes between releases.
 
+DSH needs Node 24.22.3 or newer (the 0.3 line requires it for the November 2026 undici security
+fixes), and the base image still ships Node 24.21.0. The build therefore replaces the base image's
+Node with a pinned Node 24 release, checked against its published SHA-256 before it is unpacked.
+Drop that step once the base image ships Node 24.22.3 or newer.
+
 ## Ports
 
 | Port | Description |
@@ -45,8 +50,10 @@ Run with at least `--shm-size=512m` (upstream's own run command; Chromium needs 
 
 `dsh web` prints a one-time launch URL (`dsh web: <url>?token=...`) to
 `/var/log/supervisor/dsh.log` on each start; opening it sets a signed cookie that lasts 30
-days and survives restarts on the same hostname. Put the port behind a TLS reverse proxy that
-keeps the browser's `Host` and forwards WebSocket upgrades.
+days and survives restarts on the same hostname. A browser without the link can also ask for
+access on the sign-in page; approve its code in Settings → Remote connection on a signed-in
+browser. Put the port behind a TLS reverse proxy that keeps the browser's `Host` and forwards
+WebSocket upgrades.
 
 ## Plugins
 
@@ -61,7 +68,8 @@ Profile config overrides go in `/home/cua/.dsh/profiles/web/cordis.patch.yml`.
 ## Tags
 
 - `web-nightly`: the `@deepseek-ai/dsh` version pinned as `DSH_VERSION` in `web.env`, on the current
-  `ghcr.io/trycua/linux:24.04`. Rebuilt when the base image changes and at least weekly; a newer DSH
-  comes only by changing that line. The installed version is in `/etc/cua-image/dsh-version`.
+  `ghcr.io/trycua/linux:24.04` with its Node replaced as above. Rebuilt when the base image changes
+  and at least weekly; a newer DSH comes only by changing that line. The installed version is in
+  `/etc/cua-image/dsh-version`.
 
 DeepSeek Harness is MIT licensed; see the upstream repositories for the base image's licences.
