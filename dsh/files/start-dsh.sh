@@ -9,4 +9,8 @@ for authority in ${DSH_TRUSTED_HOSTS:-}; do
 done
 
 cd "$HOME"
+pre_start="${DSH_HOME:-$HOME/.dsh}/pre-start"
+if [ -x "$pre_start" ]; then
+    "$pre_start" || echo "pre-start exited with $?; starting DSH anyway" >&2
+fi
 exec dsh "${args[@]}"
