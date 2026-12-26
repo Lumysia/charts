@@ -65,6 +65,11 @@ docker exec -u cua <container> dsh plugin --profile web add <package>
 
 Profile config overrides go in `/home/cua/.dsh/profiles/web/cordis.patch.yml`.
 
+## Before DSH starts
+
+An executable `$DSH_HOME/pre-start` runs before every start of DSH, as the desktop user. Use it
+for profile changes a new DSH version needs. DSH starts whatever it exits with.
+
 ## Tags
 
 - `web-nightly`: the `@deepseek-ai/dsh` version pinned as `DSH_VERSION` in `web.env`, on the current
